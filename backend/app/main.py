@@ -10,6 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import settings
 from app.routers import ROUTERS
+from app.routers.blind_review import router as blind_review_router
 from app.store import store
 
 app = FastAPI(title="实验记录协作台", version="1.0.0")
@@ -33,6 +34,10 @@ def overview() -> dict[str, object]:
     """运营概览：把各业务模块的待处理量汇总成看板卡片。"""
     return store.overview()
 
+
+# 盲审授权路由必须早于通用资源路由注册：`/api/review/blind/...` 会被
+# `/api/{module}/{entry_id}` 的动态段抢先匹配成 review 模块的条目。
+app.include_router(blind_review_router)
 
 # 资源路由含 /api/{module}，必须放在 health / overview 之后注册，
 # 否则固定路径会被动态路径抢先匹配。

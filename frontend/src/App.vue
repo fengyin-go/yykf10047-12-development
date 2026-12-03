@@ -11,6 +11,7 @@
     <main class="app-main">
       <header class="app-head">
         <span class="head-desc">实验室人员协同管理实验方案、试剂配制批次和观测记录，按项目归属核对实验结论。</span>
+        <RouterLink class="head-link" to="/review/blind" data-testid="blind-review-link">盲审授权</RouterLink>
       </header>
       <RouterView :key="$route.path" />
     </main>

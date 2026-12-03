@@ -2,12 +2,19 @@
 
 from contextlib import closing, contextmanager
 from contextvars import ContextVar
+from datetime import datetime, timezone
 import json
 import os
 from pathlib import Path
+import secrets
 import sqlite3
 
+from app import blind_review
 from app.seed import SEED_ROWS
+
+# 盲审授权是评审模块内部的流程状态，不对应一个业务模块。用一个带前缀的内部
+# key 保存，既不进入导航，也不参与运营概览的模块统计。
+BLIND_REVIEW_STATE_KEY = "__blind_review__"
 
 
 class Store:
@@ -25,6 +32,13 @@ class Store:
                     (name, json.dumps(rows, ensure_ascii=False))
                     for name, rows in SEED_ROWS.items()
                 ],
+            )
+            db.execute(
+                "INSERT OR IGNORE INTO modules VALUES (?,?)",
+                (
+                    BLIND_REVIEW_STATE_KEY,
+                    json.dumps(_initial_blind_review_state(), ensure_ascii=False),
+                ),
             )
 
     def connect(self):
@@ -72,6 +86,8 @@ class Store:
             for key, encoded in db.execute(
                 "SELECT name, records FROM modules ORDER BY name"
             ):
+                if key == BLIND_REVIEW_STATE_KEY:
+                    continue
                 rows = json.loads(encoded)
                 modules.append(
                     dict(
@@ -89,6 +105,16 @@ class Store:
         ]:
             cards.append({"label": label, "value": sum(row[field] for row in modules)})
         return {"cards": cards, "modules": modules}
+
+
+def _initial_blind_review_state() -> dict[str, object]:
+    """初始盲审授权状态；只在模块表首次建库时写入一次。
+
+    `create_state()` 每次都会生成新的签名密钥，因此必须在这里直接拿去
+    序列化，而不是写一个模块级常量，否则并发导入会拿到不同的密钥。
+    """
+    state = blind_review.create_state()
+    return state
 
 
 store = Store()
